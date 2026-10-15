@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from backend.evaluator.inputs import PeriodInputs
+from backend.evaluator.money import exact
 from backend.evaluator.run import evaluate_run
 from backend.evaluator.summary import (
     IMMATERIAL_DEPENDENCE,
@@ -73,6 +74,20 @@ def golden_run():
 # -- what distance to breach means ------------------------------------------
 
 
+def agrees(left: Decimal, right: Decimal, places: int = 30) -> bool:
+    """Do two algebraically identical quantities agree to ``places``?
+
+    The cushion and the distance to breach are the same number reached by
+    different division orders, so at the evaluator's 40 significant digits they
+    can differ by one unit in the last place. Agreement to 30 decimal places is
+    asserted instead of bit equality, which would be a false claim. Nothing
+    displayed or decided depends on digits beyond the fourth: verdicts are
+    settled by cross-multiplication, never by comparing cushions.
+    """
+    with exact():
+        return abs(left - right) <= Decimal(1).scaleb(-places)
+
+
 def test_distance_to_breach_equals_the_cushion_for_both_covenant_types():
     """The identity the panel's label rests on.
 
@@ -107,9 +122,30 @@ def test_distance_to_breach_equals_the_cushion_for_both_covenant_types():
     assert summary.covenants, "both covenants should appear"
     for covenant in summary.covenants:
         for distance in covenant.distances:
+            # Round figures, so the two routes agree exactly here.
             assert distance.decline_to_breach == distance.cushion, (
                 covenant.covenant_id + " " + distance.scenario
             )
+
+
+def test_distance_to_breach_tracks_the_cushion_on_the_golden_deal(golden_run):
+    """The same identity on figures that do not divide cleanly.
+
+    Teleflex's net debt over 4.50 does not terminate, so the cushion and the
+    distance to breach differ by one unit in the fortieth significant digit.
+    They are the same quantity; the test says so to the precision that exists.
+    """
+    summary = risk_summary(golden_run)
+    checked = 0
+    for covenant in summary.covenants:
+        for distance in covenant.distances:
+            assert distance.cushion is not None
+            assert distance.decline_to_breach is not None
+            assert agrees(distance.decline_to_breach, distance.cushion), (
+                covenant.covenant_id + " " + distance.scenario
+            )
+            checked += 1
+    assert checked == 8, "two covenants over four scenarios"
 
 
 def test_the_primer_cushion_is_ten_per_cent_and_so_is_the_distance_to_breach():

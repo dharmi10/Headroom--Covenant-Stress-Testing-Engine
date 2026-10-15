@@ -325,6 +325,48 @@ export interface RiskSummary {
   prompt_code: string;
 }
 
+/* The hypothetical operating stress. Deliberately a separate shape from
+ * ScenarioResult: it is a sensitivity on a finished run, not a fifth rung, and
+ * the screen must not be able to render it as one. */
+export interface StressPoint {
+  decline: string;
+  decline_display: string;
+  ebitda: string | null;
+  ratio: string | null;
+  ratio_display: string | null;
+  cushion: string | null;
+  cushion_display: string | null;
+  headroom_ebitda: string | null;
+  debt_capacity: string | null;
+  verdict: Verdict;
+}
+
+export interface StressedCovenant {
+  scenario: string;
+  scenario_label: string;
+  covenant_id: string;
+  covenant_name: string | null;
+  covenant_type: string;
+  threshold: string | null;
+  base_ebitda: string | null;
+  base_ratio: string | null;
+  base_ratio_display: string | null;
+  base_cushion: string | null;
+  base_verdict: Verdict;
+  breakeven_decline: string | null;
+  breakeven_decline_display: string | null;
+  points: StressPoint[];
+}
+
+export interface OperatingStress {
+  deal_id: string;
+  test_date: string;
+  declines: string[];
+  declines_display: string[];
+  caveat: string;
+  covenants: StressedCovenant[];
+}
+
 export interface RunResult {
   deal_id: string;
   test_date: string;
@@ -355,6 +397,7 @@ export interface RunResult {
   reasons: Reason[];
   output_hash: string;
   risk_summary?: RiskSummary;
+  operating_stress?: OperatingStress;
 }
 
 export interface StoredRun {

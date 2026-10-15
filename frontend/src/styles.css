@@ -982,3 +982,50 @@ details.facts table {
   border-left-color: var(--tight);
   background: var(--tight-wash);
 }
+
+/* The hypothetical operating stress. It sits on the stress screen beside the
+ * S0-S3 ladder and must never be mistaken for a fifth rung, so it gets a
+ * dashed edge - the ladder's panels are solid - and a tag in its heading. */
+.stress-hypothetical {
+  border-style: dashed;
+}
+.hypothetical-tag {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 1px 7px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  vertical-align: middle;
+}
+.stress-group {
+  margin-top: 20px;
+}
+.stress-group > h3 {
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+.stress-covenant {
+  margin: 0 0 20px;
+}
+.stress-covenant-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  padding-bottom: 6px;
+}
+.breakeven {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+tbody tr.stress-base td {
+  background: var(--paper-tint);
+}

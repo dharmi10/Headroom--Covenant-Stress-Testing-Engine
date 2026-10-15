@@ -295,6 +295,63 @@ disputing projected synergies.
 and projected savings of 15, S0 allows 20 and S1 allows the full 15 — not 5.
 Subtracting the removed item from S0 would be wrong by 10.
 
+## Hypothetical operating stress
+
+A separate question from the ladder, kept separate everywhere it appears. The
+ladder asks what the *contract* permits and recalculates each rung from the
+filed figures through the cap engine. This asks what happens if the borrower
+simply **earns less**: covenant EBITDA is reduced by 10%, 20% and 30% with net
+debt and interest held at the reported figures, and every covenant is re-tested.
+
+> **Hypothetical.** Covenant EBITDA is reduced mechanically. This is a
+> sensitivity on the covenant metric, **not a recalculation under the
+> agreement**: a cap measured as a percentage of EBITDA would itself shrink as
+> EBITDA fell, and modelling that would need a view on which underlying items
+> moved — a forecast. Headroom does not forecast.
+
+Only the two ends of the ladder are stressed: S0, the agreement's own terms, and
+S3, the terms a lender would accept.
+
+| | EBITDA decline | Covenant EBITDA | Leverage | Cushion | Coverage | Cushion | Verdict |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **S0** | none (as reported) | 894,045,000 | 1.84x | 59.0% | 11.18x | 68.7% | PASS |
+| | −10% | 804,640,500 | 2.05x | 54.5% | 10.06x | 65.2% | PASS |
+| | −20% | 715,236,000 | 2.30x | 48.8% | 8.95x | 60.9% | PASS |
+| | −30% | 625,831,500 | 2.63x | 41.5% | 7.83x | 55.3% | PASS |
+| **S3** | none (as reported) | 885,599,000 | 1.86x | 58.6% | 11.08x | 68.4% | PASS |
+| | −10% | 797,039,100 | 2.07x | 54.1% | 9.97x | 64.9% | PASS |
+| | −20% | 708,479,200 | 2.33x | 48.3% | 8.86x | 60.5% | PASS |
+| | −30% | 619,919,300 | 2.66x | 40.9% | 7.75x | 54.9% | PASS |
+
+**Break-even EBITDA decline** — the fall at which each covenant stops passing:
+
+| Covenant | S0 | S3 |
+| --- | ---: | ---: |
+| Maximum total net leverage (4.50x) | **59.0%** | **58.6%** |
+| Minimum interest coverage (3.50x) | **68.7%** | **68.4%** |
+
+Teleflex would have to lose roughly **three fifths of its covenant EBITDA**
+before the leverage covenant broke. A 30% decline is not close to the line, and
+the table says so rather than dramatising it.
+
+**The break-even decline is the cushion.** For a maximum ratio the headroom
+`E − D/T` over `E` reduces to `1 − D/(T × E)`; for a minimum ratio `E − T×I` over
+`E` reduces to `1 − T×I/E`. Both are the cushion, so the cushion already *means*
+"the fraction covenant EBITDA can fall before this covenant breaks". It is
+computed by the independent route and `tests/test_stress.py` asserts the two
+agree — to 30 decimal places rather than bit-exactly, because the two division
+orders differ by one unit in the fortieth significant digit. Nothing displayed or
+decided depends on digits past the fourth: verdicts are settled by
+cross-multiplication, never by comparing cushions.
+
+**At exactly the break-even decline the covenant is not in breach.** The test is
+`D ≤ T × E` and equality satisfies it, so the cushion is exactly zero and the
+verdict is TIGHT. `tests/test_stress.py` pins that boundary, and the step just
+beyond it.
+
+The stress is attached to a finished run and is **outside the output hash**,
+like the risk panel: it is a sensitivity on a measurement, not part of one.
+
 ## One basis per window
 
 Teleflex restated 2024 and 2025 when it separated its business. A filer that

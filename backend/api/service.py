@@ -29,6 +29,7 @@ from backend.edgar.client import EdgarClient
 from backend.edgar.mapping import MappingRecord, propose, required_items
 from backend.evaluator.covenant import DEFAULT_TIGHT_BAND
 from backend.evaluator.schema import FormulaVersion
+from backend.evaluator.stress import operating_stress
 from backend.evaluator.summary import risk_summary
 from backend.pipeline import (
     DealSources,
@@ -447,6 +448,10 @@ def execute_run(
     # canonical payload, or rewording a sentence would change the output hash.
     payload = run.as_dict()
     payload["risk_summary"] = risk_summary(run).as_dict()
+    # The hypothetical operating stress is likewise outside the canonical
+    # payload: it is a sensitivity on a finished run, not part of what was
+    # measured, and the ladder must stay the only thing the hash covers.
+    payload["operating_stress"] = operating_stress(run).as_dict()
     stored = RunRow(
         deal_id=deal.id,
         test_date=test_date.isoformat(),

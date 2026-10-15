@@ -20,6 +20,7 @@ import {
 import type { CovenantResult, RunResult, ScenarioResult } from "../api";
 import { exact, itemLabel, percent, ratio, stateLabel } from "../format";
 import { Ladder } from "../components/Ladder";
+import { OperatingStressPanel } from "../components/OperatingStressPanel";
 
 const INK = "#3c4d66";
 const BREACH = "#a42a24";
@@ -211,6 +212,10 @@ export function StressTesting({
           </table>
         </div>
       </section>
+
+      {run.operating_stress ? (
+        <OperatingStressPanel stress={run.operating_stress} />
+      ) : null}
     </>
   );
 }

@@ -265,6 +265,43 @@ def _min_ratio(
     return result
 
 
+def retest_at_ebitda(
+    base: CovenantResult,
+    ebitda: Decimal,
+    threshold: Decimal,
+    other_side: Decimal,
+    *,
+    tight_band: Decimal = DEFAULT_TIGHT_BAND,
+) -> CovenantResult:
+    """Apply the covenant metric rules at an arbitrary EBITDA.
+
+    The public entry point the hypothetical operating stress uses
+    (``backend/evaluator/stress.py``). It exists so the stress reuses the same
+    ratio, cushion and verdict rules as the ladder instead of restating them,
+    which is the only way the two can be guaranteed not to drift apart.
+
+    ``other_side`` is the covenant's items side, held constant: net debt for a
+    maximum ratio, interest for a minimum one.
+    """
+    blank = CovenantResult(
+        covenant_id=base.covenant_id,
+        covenant_name=base.covenant_name,
+        covenant_type=base.covenant_type,
+        scenario=base.scenario,
+        threshold=threshold,
+        ebitda=ebitda,
+        side=base.side,
+        ratio=None,
+        cushion=None,
+        headroom_amount=None,
+        debt_capacity=None,
+        verdict="NOT_COMPUTABLE",
+    )
+    if base.covenant_type == "max_ratio":
+        return _max_ratio(blank, threshold, ebitda, other_side, tight_band)
+    return _min_ratio(blank, threshold, ebitda, other_side, tight_band)
+
+
 def worst_verdict(verdicts: list[str]) -> str:
     """The verdict a deal is reported at: the worst of its covenants."""
     order = ["PASS", "TIGHT", "NOT_COMPUTABLE", "BREACH"]
