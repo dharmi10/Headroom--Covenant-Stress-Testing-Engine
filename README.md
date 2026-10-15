@@ -517,7 +517,8 @@ frontend/      React + TypeScript, four screens
 data/golden/   one agreement: the hand-written formula, verified mappings with
                rationales, the TTM inputs with accession numbers, and the
                expected result for every scenario
-docs/          decisions.md, and a verification worksheet per golden deal
+docs/          decisions.md, walkthrough.md, interview-qa.md, the evaluation
+               record, and a verification worksheet per golden deal
 scripts/       golden formula builder, input snapshot builder, independent
                hand calculation, independent end-to-end verification, demo
                seed, compiler measurement
@@ -564,6 +565,19 @@ advice or a credit rating.
 spec and why, every finding that changed the output, and the known limitations
 of the golden deal's mappings. `docs/verification/teleflex.md` is the
 fact-by-fact worksheet for the golden case.
+
+### Every document in `docs/`
+
+| Document | What it holds |
+| --- | --- |
+| [`walkthrough.md`](docs/walkthrough.md) | Every module in data-flow order: what it does, why it is built that way, the rejected alternative, and the functions to be able to explain line by line |
+| [`interview-qa.md`](docs/interview-qa.md) | Forty questions — twenty-two engineering, eighteen credit and finance — answered with the file or function that settles each one |
+| [`decisions.md`](docs/decisions.md) | Every departure from the PRD, every finding that changed the output, known limitations |
+| [`evaluation/compiler.md`](docs/evaluation/compiler.md) | Compiler semantic accuracy — deliberately without a figure until a real compile has run |
+| [`evaluation/generalisation.md`](docs/evaluation/generalisation.md) | What broke on agreements other than Teleflex; fixed, versus recorded as a limitation |
+| [`evaluation/second-deal.md`](docs/evaluation/second-deal.md) | Why no second golden deal qualified: seven agreements read, three structural blockers |
+| [`evaluation/disclosed-ratios.md`](docs/evaluation/disclosed-ratios.md) | Headroom's S0 against what the borrower actually discloses |
+| [`verification/teleflex.md`](docs/verification/teleflex.md) | The fact-by-fact worksheet for the golden case |
 
 ---
 
