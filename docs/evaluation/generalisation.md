@@ -163,6 +163,19 @@ ratios correctly. It is recorded rather than quietly loosened, because the
 screening output above was produced with the strict version and the table's
 "maintenance test" column should be read as unreliable.
 
+### No candidate qualified as a second golden deal
+
+All four readable candidates were read in full against the brief for a second
+deal: an agreement permitting projected cost savings, so that S0 and S1 differ.
+None qualified, and the reasons are structural rather than incidental - every
+pro forma savings clause found in the market is time-limited, several caps carry
+an unbounded Regulation S-X tail, and the add-back amount itself is certified in
+a private Compliance Certificate rather than filed.
+
+The evidence, the quoted clauses and what a qualifying deal would look like are
+in [`second-deal.md`](second-deal.md). `data/golden/` therefore still holds one
+deal, and the compiler measurement has a sample of one agreement.
+
 ### Section location remains regex-based
 
 Unchanged from `docs/decisions.md`: an unusual layout fails loudly and the
