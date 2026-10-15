@@ -29,6 +29,7 @@ from backend.edgar.client import EdgarClient
 from backend.edgar.mapping import MappingRecord, propose, required_items
 from backend.evaluator.covenant import DEFAULT_TIGHT_BAND
 from backend.evaluator.schema import FormulaVersion
+from backend.evaluator.summary import risk_summary
 from backend.pipeline import (
     DealSources,
     all_blockers,
@@ -441,6 +442,11 @@ def execute_run(
         test_date,
         tight_band=tight_band,
     )
+    # The risk summary is presentation over figures the run already holds, so
+    # it is attached here rather than inside RunResult: it must not enter the
+    # canonical payload, or rewording a sentence would change the output hash.
+    payload = run.as_dict()
+    payload["risk_summary"] = risk_summary(run).as_dict()
     stored = RunRow(
         deal_id=deal.id,
         test_date=test_date.isoformat(),
@@ -448,7 +454,7 @@ def execute_run(
         evaluator_version=run.evaluator_version,
         output_hash=run.output_hash,
         superseded=0,
-        payload=run.as_dict(),
+        payload=payload,
     )
     session.add(stored)
     session.commit()

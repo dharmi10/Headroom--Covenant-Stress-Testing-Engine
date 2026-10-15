@@ -274,6 +274,57 @@ export interface StepAttribution {
   contributions: { component: string; item: string; delta: string }[];
 }
 
+/* The investment-risk panel. Presentation over figures the run already holds:
+ * the backend computes it so the screens, the README and the tests all read
+ * one implementation. It is deliberately outside the output hash, because a
+ * reworded sentence is not a different measurement. */
+export interface ScenarioDistance {
+  scenario: string;
+  label: string;
+  ebitda: string | null;
+  ratio: string | null;
+  ratio_display: string | null;
+  cushion: string | null;
+  headroom_ebitda: string | null;
+  decline_to_breach: string | null;
+  decline_to_breach_display: string | null;
+  verdict: Verdict;
+}
+
+export interface CovenantRisk {
+  covenant_id: string;
+  covenant_name: string | null;
+  covenant_type: string;
+  threshold: string | null;
+  contractual_ratio: string | null;
+  contractual_ratio_display: string | null;
+  conservative_ratio: string | null;
+  conservative_ratio_display: string | null;
+  contractual_verdict: Verdict;
+  conservative_verdict: Verdict;
+  distances: ScenarioDistance[];
+}
+
+export interface RiskDriver {
+  component: string;
+  item: string;
+  clause: string | null;
+  delta: string;
+}
+
+export interface RiskSummary {
+  deal_id: string;
+  test_date: string;
+  aggressive_dependence: string | null;
+  aggressive_dependence_display: string | null;
+  accepted_non_cash_share: string | null;
+  accepted_non_cash_share_display: string | null;
+  covenants: CovenantRisk[];
+  drivers: RiskDriver[];
+  prompt: string;
+  prompt_code: string;
+}
+
 export interface RunResult {
   deal_id: string;
   test_date: string;
@@ -303,6 +354,7 @@ export interface RunResult {
   mapping_versions: Record<string, number>;
   reasons: Reason[];
   output_hash: string;
+  risk_summary?: RiskSummary;
 }
 
 export interface StoredRun {

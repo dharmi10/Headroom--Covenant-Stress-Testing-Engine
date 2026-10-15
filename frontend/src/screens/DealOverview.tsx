@@ -9,6 +9,7 @@ import type { CovenantResult, DealStatus, RunResult, ScenarioResult } from "../a
 import { asOf, basisLabel, exact, percent, ratio } from "../format";
 import { Ladder } from "../components/Ladder";
 import { Verdict } from "../components/Verdict";
+import { RiskPanel } from "../components/RiskPanel";
 import { TraceValue } from "../components/Trace";
 
 export function DealOverview({
@@ -94,6 +95,8 @@ export function DealOverview({
           ))}
         </div>
       ) : null}
+
+      {run.risk_summary ? <RiskPanel summary={run.risk_summary} /> : null}
 
       {covenantIds.map((covenantId) => {
         const sample = contractual?.covenants.find((row) => row.covenant_id === covenantId);

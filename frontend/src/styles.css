@@ -925,3 +925,60 @@ details.facts table {
     max-height: none;
   }
 }
+
+/* The investment-risk panel. Restrained on purpose: the panel carries the
+ * strongest claim on the screen, so it gets clear type and tabular figures and
+ * no colour beyond the verdict chips it borrows. */
+.risk-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 20px;
+  margin: 0 0 24px;
+}
+.risk-figures > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.risk-figures dt {
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.risk-figures dd {
+  margin: 0;
+}
+.risk-big {
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  color: var(--ink);
+}
+.risk-distance,
+.risk-drivers {
+  margin-top: 20px;
+}
+.risk-distance h3,
+.risk-drivers h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+.risk-prompt {
+  margin: 24px 0 0;
+  padding: 12px 14px;
+  border-left: 3px solid var(--rule-strong);
+  background: var(--paper-sunk);
+  font-size: 15px;
+}
+.risk-prompt.prompt-contractual_breach,
+.risk-prompt.prompt-breach_without_addbacks {
+  border-left-color: var(--breach);
+  background: var(--breach-wash);
+}
+.risk-prompt.prompt-tight_without_addbacks,
+.risk-prompt.prompt-aggressive_material {
+  border-left-color: var(--tight);
+  background: var(--tight-wash);
+}

@@ -96,6 +96,47 @@ there are no projected cost savings to remove. S2 and S3 are identical because
 the only other one-time clause, transaction costs, is recorded nil. The ladder
 still has four rungs and the UI says which are empty.
 
+### Investment risk — Teleflex Incorporated, TTM to 29 June 2025
+
+Evidence, not a recommendation. The same panel is on the Deal screen, built by
+`backend/evaluator/summary.py` so the screen, this README and the tests read one
+implementation. It adds no arithmetic: every figure below is already in the run.
+
+| | |
+| --- | --- |
+| **Contractual leverage** (S0) | **1.84x** against a 4.50x cap |
+| **Conservative leverage** (S3) | **1.86x** |
+| **Aggressive adjustment dependence** | **0.94%** — (S0 − S2) ÷ S0 |
+| Accepted non-cash share | 31.8%, reported separately |
+
+**Distance to breach.** How far covenant EBITDA could fall, with net debt held
+at 1,647,948,000, before each covenant breaks. The percentage is the cushion:
+for both covenant types the headroom over EBITDA reduces exactly to
+`1 − D ÷ (T × E)`, which is why the cushion can be read as a distance to breach
+(asserted in `tests/test_summary.py`).
+
+| Scenario | Covenant EBITDA | Leverage | Could fall by | of which | Coverage | Could fall by | Verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| **S0** Contractual | 894,045,000 | 1.84x | 527,834,333 | 59.0% | 11.18x | 614,237,500 | PASS |
+| **S1** Without pro forma | 894,045,000 | 1.84x | 527,834,333 | 59.0% | 11.18x | 614,237,500 | PASS |
+| **S2** Without aggressive | 885,599,000 | 1.86x | 519,388,333 | 58.6% | 11.08x | 605,791,500 | PASS |
+| **S3** Conservative | 885,599,000 | 1.86x | 519,388,333 | 58.6% | 11.08x | 605,791,500 | PASS |
+
+**Clauses driving the deterioration.** One, summed across the ladder:
+
+| Clause | Item | Cost to covenant EBITDA |
+| --- | --- | ---: |
+| (b)(x) | restructuring charges | −8,446,000 |
+
+> **Aggressive adjustments contribute little to the cushion:** removing every one
+> of them accounts for 0.94% of covenant EBITDA, and all four scenarios pass.
+> Leverage is 1.84x on the agreement's own terms and 1.86x on conservative
+> EBITDA.
+
+The closing line is chosen from fixed templates by deterministic thresholds, so
+the same figures always produce the same sentence. A test asserts it never uses
+the vocabulary of advice.
+
 ## Running it
 
 Needs Python 3.11+ and Node 20+.
