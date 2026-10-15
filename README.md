@@ -161,7 +161,25 @@ make ui          # http://localhost:5173
 
 Drafting a formula with the LLM needs Anthropic credentials
 (`ANTHROPIC_API_KEY`, or `ant auth login`). Everything else — the golden deal,
-the runs, all four screens — works without them.
+the runs, all four screens, the risk panel, the operating stress and the whole
+test suite — works without them.
+
+The one thing credentials unlock besides compiling a new agreement is the
+compiler measurement:
+
+```bash
+export ANTHROPIC_API_KEY=...   # or: ant auth login
+make measure RUNS=5            # writes docs/evaluation/compiler.md
+```
+
+Without them it exits 2 and writes nothing, rather than leaving a placeholder
+figure behind.
+
+**Reading the code.** [`docs/walkthrough.md`](docs/walkthrough.md) follows every
+module in data-flow order and names the functions worth reading closely;
+[`docs/interview-qa.md`](docs/interview-qa.md) answers forty questions about the
+engineering and the credit reasoning, each pointing at the file that settles
+it.
 
 <details>
 <summary><b>Every make target</b></summary>
@@ -445,9 +463,9 @@ as strings. The same inputs and versions always produce the same hash.
 
 | Screen | Question | What it shows |
 | --- | --- | --- |
-| **Deal** | How much protection does the lender have? | The finding in a sentence, the four scenarios per covenant, debt capacity, the reporting basis |
+| **Deal** | How much protection does the lender have? | The finding in a sentence, the **investment-risk panel**, the four scenarios per covenant, debt capacity, the reporting basis |
 | **Formula review** | Does the formula match the contract? | Agreement text beside the formula, clause highlighted on selection, per-component review, the mapping table |
-| **Stress testing** | How much rests on adjustments? | Adjustment dependence, the scenario ladder with the components behind each fall, per-scenario component states |
+| **Stress testing** | How much rests on adjustments? | Adjustment dependence, the scenario ladder with the components behind each fall, per-scenario component states, and the **hypothetical operating stress** kept separate below it |
 | **Audit trail** | Can I verify this myself? | Every input with its accession numbers, cap pool workings, mapping rationales, source clauses, versions and the output hash |
 
 Clicking any figure opens its working, down to the filing it came from.
@@ -466,11 +484,17 @@ Clicking any figure opens its working, down to the filing it came from.
 | Recurrence detection | Deterministic, evidence shown | A "one-time" add-back is promoted to aggressive only on a stated count of fiscal years, with every year's amount and accession number carried into the result |
 | Mapping coverage | Reported | 12 of 12 required items verified, of which 9 from reported concepts and 3 from sourced analyst values |
 | Reporting basis | Single basis per run | Every fact in the golden window carries one basis, no derived quarter is negative, and the snapshot rebuilds from the committed companyfacts |
+| Distance to breach | Equals the cushion | Asserted for both covenant types, on round figures exactly and on the golden deal to 30 decimal places — the two division orders differ by one unit in the fortieth significant digit, and the test says so rather than claiming bit equality |
+| Operating stress | Reuses the ladder's rules | A zero decline reproduces the unstressed covenant's ratio, cushion and verdict exactly, so the sensitivity cannot drift from the covenant engine. The exact break-even boundary reports TIGHT, not BREACH |
+| Analyst prompt | Never advises | The risk panel's closing sentence is chosen from fixed templates by named thresholds, and a test asserts it never uses the vocabulary of advice |
+| Disclosed thresholds | Match the compiled formula | Teleflex's 10-K states a 4.50 and a 3.50 to 1.00 covenant; both match the thresholds the compile loop read out of the agreement — see [`docs/evaluation/disclosed-ratios.md`](docs/evaluation/disclosed-ratios.md) |
+| Disclosed ratio | No comparison possible | The borrower publishes no covenant ratio value; "EBITDA" appears zero times in the 10-Q for the test date. No proxy was substituted |
 | Compiler semantic accuracy | Reported, **not yet measured** | `make measure RUNS=5` compiles each golden agreement five times and scores every clause on item, sign, category and cap rule, with run-to-run stability. It needs Anthropic credentials, so it is not part of the test suite, and no figure is claimed until it has run — see [`docs/evaluation/compiler.md`](docs/evaluation/compiler.md) |
 
-The suite is **218 tests** covering the arithmetic, the cap engine, XBRL
-handling, the reporting basis, the compiler, the API and the golden deal end to
-end, including Hypothesis property tests for three evaluator invariants:
+The suite is **251 tests** covering the arithmetic, the cap engine, XBRL
+handling, the reporting basis, the compiler, the risk panel, the hypothetical
+operating stress, the API and the golden deal end to end, including Hypothesis
+property tests for three evaluator invariants:
 removing a positive add-back never raises the cushion, a pool's allowance never
 exceeds its cap, and results never depend on the order components are listed
 in. One further test fetches from EDGAR and is skipped unless
@@ -560,6 +584,20 @@ adjustments the agreement permits, not "true" earnings. Debt capacity is under
 the one covenant it is shown against; other covenants, debt baskets and
 borrowing conditions may still restrict new debt. None of it is investment
 advice or a credit rating.
+
+### Known limitations
+
+| Limitation | Where it stands |
+| --- | --- |
+| **Compiler accuracy is unmeasured** | The harness is written; it needs `ANTHROPIC_API_KEY` and exits 2 rather than writing a placeholder. [`docs/evaluation/compiler.md`](docs/evaluation/compiler.md) |
+| **One agreement in the golden set** | Seven were read in full and none qualified as a second deal. Every pro forma savings clause in the market is time-limited, several caps add an unbounded Regulation S-X allowance, and the add-back amount is certified in a private Compliance Certificate. [`docs/evaluation/second-deal.md`](docs/evaluation/second-deal.md) |
+| **S0 and S1 are identical on this deal** | The agreement permits no pro forma add-back, so the ladder's first rung is empty. That is a fact about the contract, not a gap in the engine — but it means the pro forma rung is untested against real data |
+| **Seven of seventeen components are `unmapped`** | Real clauses with no XBRL concept. Their amounts are in the borrower's figure and absent from Headroom's, so this covenant EBITDA is structurally **lower** than the borrower's |
+| **Continuing operations vs as-reported** | A question about the contract, recorded as **unresolved** in `docs/decisions.md`. The build guarantees only that the window is internally consistent and names its basis |
+| **The Acquisition Holiday is not representable** | Only the standing 4.50x is recorded, so a borrower inside a holiday is reported tighter than it is |
+| **Capital lease obligations omitted from net debt** | Not separately reported by the filer, so net debt is understated and headroom overstated |
+| **Amendments** | One agreement version per deal; amendment tracking is future work |
+| **The operating stress does not re-run the cap engine** | It is a sensitivity on the covenant metric, not a recalculation under the agreement, and is labelled hypothetical wherever it appears |
 
 `docs/decisions.md` records every place the implementation departs from the
 spec and why, every finding that changed the output, and the known limitations
