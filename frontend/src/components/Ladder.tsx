@@ -89,6 +89,15 @@ export function Ladder({
                     style={{ width: Math.min(100, (Number(covenant.ratio) / scale) * 100) + "%" }}
                   />
                 ) : null}
+                {/* Everything past the cap is breach territory, shaded for the
+                    same reason it is shaded on the gauge: an empty stretch of
+                    track reads as room the borrower still has. */}
+                {covenant?.threshold && isMax ? (
+                  <span
+                    className="rung-beyond"
+                    style={{ left: (Number(covenant.threshold) / scale) * 100 + "%" }}
+                  />
+                ) : null}
                 {covenant?.threshold ? (
                   <u style={{ left: (Number(covenant.threshold) / scale) * 100 + "%" }} />
                 ) : null}

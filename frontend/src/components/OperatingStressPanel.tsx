@@ -11,6 +11,7 @@
 import type { OperatingStress, StressedCovenant } from "../api";
 import { exact, percent, ratio } from "../format";
 import { Verdict } from "./Verdict";
+import { StressCurve } from "./StressCurve";
 
 export function OperatingStressPanel({ stress }: { stress: OperatingStress }) {
   const byScenario = new Map<string, StressedCovenant[]>();
@@ -62,6 +63,7 @@ export function OperatingStressPanel({ stress }: { stress: OperatingStress }) {
                     decline
                   </span>
                 </div>
+                <StressCurve row={row} />
                 <table>
                   <thead>
                     <tr>

@@ -40,7 +40,7 @@ export function RiskPanel({ summary }: { summary: RiskSummary }) {
             <dd className="risk-big">{ratio(primary?.contractual_ratio ?? null)}</dd>
             <dd className="small muted">
               S0, everything the agreement permits
-              {primary?.threshold ? <> &middot; cap {ratio(primary.threshold)}</> : null}
+              {primary?.threshold ? <>, against a {ratio(primary.threshold)} cap</> : null}
             </dd>
           </div>
           <div>
@@ -52,8 +52,8 @@ export function RiskPanel({ summary }: { summary: RiskSummary }) {
             <dt>Aggressive adjustment dependence</dt>
             <dd className="risk-big">{percent(summary.aggressive_dependence, 2)}</dd>
             <dd className="small muted">
-              (S0 &minus; S2) &divide; S0 &middot; accepted non-cash{" "}
-              {percent(summary.accepted_non_cash_share, 1)} reported separately
+              (S0 &minus; S2) &divide; S0. Accepted non-cash charges are a separate{" "}
+              {percent(summary.accepted_non_cash_share, 1)}, reported on their own
             </dd>
           </div>
         </dl>
@@ -62,10 +62,7 @@ export function RiskPanel({ summary }: { summary: RiskSummary }) {
           <div className="risk-distance" key={covenant.covenant_id}>
             <h3>
               {covenant.covenant_name ?? covenant.covenant_id}
-              <span className="muted small">
-                {" "}
-                &middot; distance to breach by scenario
-              </span>
+              <span className="muted small">, distance to breach by scenario</span>
             </h3>
             <table>
               <thead>
@@ -102,7 +99,7 @@ export function RiskPanel({ summary }: { summary: RiskSummary }) {
           <div className="risk-drivers">
             <h3>
               Clauses driving the deterioration
-              <span className="muted small"> &middot; summed across the ladder</span>
+              <span className="muted small">, summed across the ladder</span>
             </h3>
             <table>
               <thead>

@@ -1,15 +1,21 @@
 /* Screen 1. How much protection does the lender actually have?
  *
- * The screen opens with the finding stated in a sentence, because that is what
- * an analyst would write in a credit memo, and puts the evidence directly
- * under it. A large number with a gradient behind it would say less.
+ * Headroom is a measured gap, so the screen opens by drawing that gap at full
+ * width on a dark field: the ratio the borrower is at, the covenant it is
+ * measured against, and the distance between them. Everything below is quiet
+ * evidence on paper. Boldness is spent once, here, and nowhere else.
+ *
+ * The reading line under the measurement is still a sentence, because that is
+ * what an analyst writes in a credit memo and a row of tiles is not.
  */
 
 import type { CovenantResult, DealStatus, RunResult, ScenarioResult } from "../api";
-import { asOf, basisLabel, exact, percent, ratio } from "../format";
+import { asOf, basisLabel, exact, money, percent, ratio } from "../format";
+import { Gauge } from "../components/Gauge";
 import { Ladder } from "../components/Ladder";
 import { Verdict } from "../components/Verdict";
 import { RiskPanel } from "../components/RiskPanel";
+import { Bridge } from "../components/Bridge";
 import { TraceValue } from "../components/Trace";
 
 export function DealOverview({
@@ -32,59 +38,98 @@ export function DealOverview({
   return (
     <>
       <section className={"finding verdict-" + run.headline_verdict}>
-        <h1>{headline(run, leverage, standardLeverage)}</h1>
+        <header className="finding-head">
+          <div>
+            <h1>{deal.borrower || deal.entity_name}</h1>
+            <p>
+              Tested on the trailing twelve months to {asOf(run.test_date)}, against formula
+              version {run.formula_version}
+            </p>
+          </div>
+          <Verdict verdict={run.headline_verdict} />
+        </header>
+
+        {leverage && leverage.ratio ? (
+          <div className="finding-measure">
+            <div className="measure-figure">
+              <b>{ratio(leverage.ratio)}</b>
+              <span>
+                {leverage.covenant_name ?? "net leverage"}, capped at{" "}
+                {ratio(leverage.threshold)}
+              </span>
+            </div>
+            {leverage.cushion ? (
+              <div className="measure-gap">
+                <b>{percent(leverage.cushion)}</b>
+                <span>
+                  covenant EBITDA could fall this far, with net debt held where it is,
+                  before the covenant breaks
+                </span>
+              </div>
+            ) : null}
+            {contractual?.ebitda.ebitda ? (
+              <div className="measure-stack">
+                <b>{money(contractual.ebitda.ebitda)}</b>
+                <span>
+                  of covenant EBITDA, built from {money(contractual.ebitda.base)} of reported
+                  net income
+                </span>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {leverage ? <Gauge covenant={leverage} tone="ink" /> : null}
+
+        <p className="finding-read">{headline(run, leverage, standardLeverage)}</p>
+
         <dl className="finding-meta">
-          <div>
-            <dt>Borrower</dt>
-            <dd>{deal.entity_name ?? deal.borrower}</dd>
-          </div>
-          <div>
-            <dt>Test period</dt>
-            <dd>TTM to {asOf(run.test_date)}</dd>
-          </div>
-          <div>
-            <dt>Contractual verdict</dt>
-            <dd>
-              <Verdict verdict={run.headline_verdict} />
-            </dd>
-          </div>
+          {contractual?.ebitda.ebitda ? (
+            <div>
+              <dt>Covenant EBITDA</dt>
+              <dd>
+                <TraceValue onOpen={() => onTraceEbitda(contractual)}>
+                  {exact(contractual.ebitda.ebitda)}
+                </TraceValue>
+              </dd>
+            </div>
+          ) : null}
+          {run.aggressive_dependence ? (
+            <div>
+              <dt>Rests on aggressive add-backs</dt>
+              <dd>{percent(run.aggressive_dependence)}</dd>
+            </div>
+          ) : null}
+          {run.accepted_non_cash_share ? (
+            <div>
+              <dt>Rests on accepted non-cash charges</dt>
+              <dd>{percent(run.accepted_non_cash_share)}</dd>
+            </div>
+          ) : null}
           {leverage?.debt_capacity ? (
             <div>
-              <dt>Debt capacity</dt>
+              <dt>Debt capacity under this covenant</dt>
               <dd>
                 <TraceValue onOpen={() => onTraceCovenant(leverage, contractual!)}>
                   {exact(leverage.debt_capacity)}
-                </TraceValue>{" "}
-                <span className="muted">under this covenant only</span>
+                </TraceValue>
               </dd>
             </div>
           ) : null}
           <div>
             <dt>Reporting basis</dt>
-            <dd>
-              Figures {basisLabel(run.reporting_basis)}
-              {run.reporting_basis === "as_originally_reported" ? (
-                <>
-                  {" "}
-                  <span className="muted">restatement inside the window</span>
-                </>
-              ) : null}
-            </dd>
-          </div>
-          <div>
-            <dt>Formula</dt>
-            <dd>version {run.formula_version}</dd>
+            <dd>{basisLabel(run.reporting_basis)}</dd>
           </div>
         </dl>
       </section>
 
       <p className="disclaimer">
-        These figures are an analyst's estimate built from public filings, not the borrower's
-        official compliance numbers, and the scenarios show sensitivity to the adjustments the
-        agreement permits rather than any claim about true earnings. Every figure is taken on
-        one reporting basis &mdash; {basisLabel(run.reporting_basis)} &mdash; because a window
-        that mixed a restatement with the figures it replaced would subtract numbers measured
-        differently.
+        These figures are an analyst&rsquo;s estimate built from public filings, not the
+        borrower&rsquo;s official compliance numbers, and the scenarios show sensitivity to the
+        adjustments the agreement permits rather than any claim about true earnings. Every
+        figure is taken on one reporting basis &mdash; {basisLabel(run.reporting_basis)} &mdash;
+        because a window that mixed a restatement with the figures it replaced would subtract
+        numbers measured differently.
         {run.reporting_basis_note ? " " + run.reporting_basis_note : null}
       </p>
 
@@ -95,6 +140,8 @@ export function DealOverview({
           ))}
         </div>
       ) : null}
+
+      {contractual ? <Bridge scenario={contractual} onTrace={onTraceEbitda} /> : null}
 
       {run.risk_summary ? <RiskPanel summary={run.risk_summary} /> : null}
 
@@ -112,8 +159,8 @@ export function DealOverview({
                 </p>
               </div>
               <div className="small muted">
-                Threshold {ratio(sample?.threshold ?? null)} · tight band{" "}
-                {percent(run.tight_band, 0)}
+                Threshold {ratio(sample?.threshold ?? null)}, reported tight below{" "}
+                {percent(run.tight_band, 0)} of cushion
               </div>
             </div>
             <div className="panel-body flush">
@@ -146,25 +193,24 @@ function headline(
     );
   }
   const dependence = run.aggressive_dependence;
-  const word =
-    leverage.verdict === "PASS" ? "Compliant" : leverage.verdict === "TIGHT" ? "Tight" : "In breach";
+  if (!dependence) {
+    return (
+      <>
+        The covenant is measured on the agreement&rsquo;s own terms, before any scenario
+        removes an add-back.
+      </>
+    );
+  }
   return (
     <>
-      {word} at <b>{ratio(leverage.ratio)}</b> against a {ratio(leverage.threshold)} covenant, with{" "}
-      <b>{percent(leverage.cushion)}</b> of cushion.
-      {dependence ? (
+      Of that covenant EBITDA, {percent(dependence)} rests on add-backs a lender would argue
+      with and {percent(run.accepted_non_cash_share)} on non-cash charges a lender normally
+      accepts.
+      {standardLeverage?.ratio ? (
         <>
           {" "}
-          <b>{percent(dependence)}</b> of that covenant EBITDA rests on aggressive add-backs,
-          and <b>{percent(run.accepted_non_cash_share)}</b> on accepted non-cash charges
-          {standardLeverage?.ratio ? (
-            <>
-              ; on conservative EBITDA the ratio is {ratio(standardLeverage.ratio)} and the
-              cushion is {percent(standardLeverage.cushion)}.
-            </>
-          ) : (
-            "."
-          )}
+          Strip every aggressive adjustment and the ratio is {ratio(standardLeverage.ratio)},
+          leaving {percent(standardLeverage.cushion)} of cushion.
         </>
       ) : null}
     </>

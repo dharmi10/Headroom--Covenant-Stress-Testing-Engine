@@ -9,6 +9,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "./api";
+import type { PasteSection } from "./api";
+import { isOffline, onOfflineChange } from "./demo/offline";
 import type {
   CovenantResult,
   DealStatus,
@@ -56,6 +58,11 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
+  const [recorded, setRecorded] = useState(isOffline());
+
+  // The screens fall back to a recorded run when the API does not answer, and
+  // the masthead has to say so for as long as they are reading from it.
+  useEffect(() => onOfflineChange(setRecorded), []);
 
   const loadDeals = useCallback(async () => {
     const rows = await api.deals();
@@ -158,10 +165,20 @@ export default function App() {
       <header className="masthead">
         <div className="masthead-top">
           <div className="wordmark">
+            <svg className="mark" viewBox="0 0 36 16" aria-hidden="true">
+              <rect x="0" y="5" width="15" height="6" rx="1" />
+              <line className="mark-gap" x1="17" y1="8" x2="31" y2="8" />
+              <rect className="mark-wall" x="33" y="0" width="2.4" height="16" />
+            </svg>
             Headroom
             <span>covenant sensitivity for private credit</span>
           </div>
           <div className="deal-picker">
+            {recorded ? (
+              <span className="recorded-tag" title="The engine is not answering, so these screens are reading a recorded run of the golden deal.">
+                Recorded run
+              </span>
+            ) : null}
             {deals.length > 0 ? (
               <>
                 <label htmlFor="deal">Deal</label>
@@ -330,9 +347,46 @@ function NoRunYet({
   );
 }
 
+/** What each pasteable section is called on screen. */
+const CLAUSE_PROMPT: Record<PasteSection, { title: string; help: string }> = {
+  ebitda_definition: {
+    title: "Paste the covenant EBITDA definition",
+    help:
+      "Copy the definition from the agreement, starting at its defined term. Line breaks do not matter; the words do.",
+  },
+  financial_covenants: {
+    title: "Paste the financial covenant section",
+    help:
+      "Copy the sentence that requires a ratio, such as “shall not permit the Consolidated Total Leverage Ratio to exceed”, with the section around it.",
+  },
+};
+
 function NoFormulaYet({ dealId, onChanged }: { dealId: string; onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // When the locators cannot read the layout the backend asks for a clause by
+  // name. The fallback is deliberately a person: nothing is retried with a
+  // second model call, and a paste that is not in the agreement is refused.
+  const [asking, setAsking] = useState<PasteSection | null>(null);
+  const [clauses, setClauses] = useState<{ ebitda_clause?: string; covenant_clause?: string }>({});
+
+  async function draft(next: { ebitda_clause?: string; covenant_clause?: string }) {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.compile(dealId, next);
+      onChanged();
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : String(exc));
+      if (exc instanceof ApiError && exc.clause) setAsking(exc.clause.section);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const prompt = asking ? CLAUSE_PROMPT[asking] : null;
+  const field = asking === "financial_covenants" ? "covenant_clause" : "ebitda_clause";
+
   return (
     <section className="panel">
       <div className="panel-head">
@@ -347,31 +401,45 @@ function NoFormulaYet({ dealId, onChanged }: { dealId: string; onChanged: () => 
       </div>
       <div className="panel-body">
         {error ? <div className="notice bad">{error}</div> : null}
-        <div className="actions">
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              setError(null);
-              try {
-                await api.compile(dealId);
-                onChanged();
-              } catch (exc) {
-                setError(exc instanceof Error ? exc.message : String(exc));
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {busy ? "Drafting…" : "Draft the formula"}
-          </button>
-          <span className="small muted">
-            Needs Anthropic credentials on the backend. A hand-written formula can be loaded
-            instead with <code>make golden</code>.
-          </span>
-        </div>
+        {prompt ? (
+          <div className="paste-clause">
+            <h3>{prompt.title}</h3>
+            <p className="small muted">{prompt.help}</p>
+            <textarea
+              className="paste-box"
+              rows={8}
+              spellCheck={false}
+              value={clauses[field] ?? ""}
+              onChange={(event) => setClauses({ ...clauses, [field]: event.target.value })}
+              placeholder="Paste the clause exactly as it appears in the agreement"
+            />
+            <div className="actions">
+              <button
+                type="button"
+                className="btn"
+                disabled={busy || (clauses[field] ?? "").trim().length === 0}
+                onClick={() => draft(clauses)}
+              >
+                {busy ? "Drafting…" : "Draft from this clause"}
+              </button>
+              <span className="small muted">
+                The paste is located in the agreement to recover its real offsets, so the clause you
+                review is the agreement’s own text. A clause that is not in this agreement, or
+                appears twice, is refused rather than guessed at.
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="actions">
+            <button type="button" className="btn" disabled={busy} onClick={() => draft(clauses)}>
+              {busy ? "Drafting…" : "Draft the formula"}
+            </button>
+            <span className="small muted">
+              Needs Anthropic credentials on the backend. A hand-written formula can be loaded
+              instead with <code>make golden</code>.
+            </span>
+          </div>
+        )}
       </div>
     </section>
   );

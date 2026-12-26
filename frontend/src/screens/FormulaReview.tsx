@@ -206,7 +206,7 @@ export function FormulaReview({
               </span>
             </div>
             <div className="panel-body flush">
-              <table>
+              <table className="components-table">
                 <thead>
                   <tr>
                     <th>Clause</th>

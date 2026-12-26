@@ -7,6 +7,8 @@
  * quietly turn 4.75 into a float.
  */
 
+import { isOffline, recordedResponse } from "./demo/offline";
+
 const BASE = import.meta.env.VITE_API_BASE ?? "/api";
 
 export type Verdict = "PASS" | "TIGHT" | "BREACH" | "NOT_COMPUTABLE";
@@ -411,25 +413,69 @@ export interface StoredRun {
   created_at: string;
 }
 
+/** Which clause the backend is asking the analyst to paste. */
+export type PasteSection = "ebitda_definition" | "financial_covenants";
+
+export interface ClauseRequest {
+  section: PasteSection;
+  /** The compile field that answers it. */
+  paste_field: "ebitda_clause" | "covenant_clause";
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly blockers: Blocker[];
+  /** Set when the agreement's layout defeated the locators and a human has to
+   *  paste the clause. Carries which clause, so the screen can ask for it. */
+  readonly clause: ClauseRequest | null;
 
-  constructor(status: number, message: string, blockers: Blocker[] = []) {
+  constructor(
+    status: number,
+    message: string,
+    blockers: Blocker[] = [],
+    clause: ClauseRequest | null = null,
+  ) {
     super(message);
     this.status = status;
     this.blockers = blockers;
+    this.clause = clause;
   }
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(BASE + path, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-  });
+  const readOnly = (init?.method ?? "GET").toUpperCase() === "GET";
+
+  // If the backend is already known to be unreachable, do not keep waiting on
+  // it: answer reads from the recording straight away.
+  if (readOnly && isOffline()) {
+    const recorded = recordedResponse<T>(path);
+    if (recorded !== undefined) return recorded;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(BASE + path, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    });
+  } catch (exc) {
+    // The API did not answer at all. A read can be served from the recorded
+    // golden deal; a write cannot, and says so rather than pretending.
+    if (readOnly) {
+      const recorded = recordedResponse<T>(path);
+      if (recorded !== undefined) return recorded;
+    }
+    throw new ApiError(
+      0,
+      "The engine is not answering on " +
+        BASE +
+        ". Start it with `make api`, or reload to browse the recorded golden deal.",
+    );
+  }
   if (!response.ok) {
     let message = response.status + " " + response.statusText;
     let blockers: Blocker[] = [];
+    let clause: ClauseRequest | null = null;
     try {
       const body = await response.json();
       const detail = body?.detail;
@@ -438,13 +484,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       } else if (detail && typeof detail === "object") {
         message = detail.message ?? message;
         blockers = detail.blockers ?? [];
+        if (detail.section && detail.paste_field) {
+          clause = { section: detail.section, paste_field: detail.paste_field };
+        }
       } else if (Array.isArray(body?.detail)) {
         message = body.detail.map((d: { msg?: string }) => d.msg).join("; ");
       }
     } catch {
       /* the body was not JSON; the status line is all we have */
     }
-    throw new ApiError(response.status, message, blockers);
+    if (readOnly && response.status >= 500) {
+      const recorded = recordedResponse<T>(path);
+      if (recorded !== undefined) return recorded;
+    }
+    throw new ApiError(response.status, message, blockers, clause);
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
@@ -481,10 +534,12 @@ export const api = {
       blockers: Blocker[];
     }>("/deals/" + id + "/formula/" + version),
 
-  compile: (id: string) =>
+  /** Draft the formula. The two clauses are the analyst's fallback for a
+   *  layout the locators cannot read; both are pasted from the agreement. */
+  compile: (id: string, clauses?: { ebitda_clause?: string; covenant_clause?: string }) =>
     request<{ version: number; status: string; formula: FormulaVersion; blockers: Blocker[] }>(
       "/deals/" + id + "/compile",
-      { method: "POST", body: JSON.stringify({}) },
+      { method: "POST", body: JSON.stringify(clauses ?? {}) },
     ),
 
   review: (

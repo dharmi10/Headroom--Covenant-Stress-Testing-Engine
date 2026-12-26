@@ -11,6 +11,8 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  LabelList,
+  ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -22,9 +24,11 @@ import { exact, itemLabel, percent, ratio, stateLabel } from "../format";
 import { Ladder } from "../components/Ladder";
 import { OperatingStressPanel } from "../components/OperatingStressPanel";
 
-const INK = "#3c4d66";
-const BREACH = "#a42a24";
-const RULE = "#d5dce5";
+const INK = "#2f435c";
+const BREACH = "#a3302a";
+const BREACH_WASH = "#faedec";
+const RULE = "#dde2e1";
+const FAINT = "#7c8b9b";
 
 export function StressTesting({
   run,
@@ -109,51 +113,76 @@ export function StressTesting({
               />
             </div>
             <div className="chart-wrap">
-              <ResponsiveContainer width="100%" height={190}>
-                <BarChart data={data} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
+              <ResponsiveContainer width="100%" height={230}>
+                <BarChart data={data} margin={{ top: 22, right: 86, left: 0, bottom: 8 }}>
                   <CartesianGrid stroke={RULE} vertical={false} />
                   <XAxis
                     dataKey="name"
                     tickLine={false}
                     axisLine={{ stroke: RULE }}
-                    tick={{ fontSize: 12, fill: INK }}
+                    tick={{ fontSize: 12.5, fill: INK }}
                   />
                   <YAxis
                     tickLine={false}
                     axisLine={false}
-                    tick={{ fontSize: 12, fill: INK }}
+                    tick={{ fontSize: 12, fill: FAINT }}
                     tickFormatter={(value: number) => value.toFixed(1) + "x"}
-                    width={46}
+                    width={48}
                   />
                   <Tooltip
+                    cursor={{ fill: "rgba(16,27,36,0.04)" }}
                     formatter={(value: number) => value.toFixed(2) + "x"}
                     labelFormatter={(name: string) =>
                       name + " " + (data.find((row) => row.name === name)?.label ?? "")
                     }
                     contentStyle={{
                       border: "1px solid " + RULE,
-                      borderRadius: 2,
+                      borderRadius: 4,
                       fontSize: 13,
                       fontFamily: "inherit",
+                      boxShadow: "0 10px 26px -18px rgba(16,27,36,0.6)",
                     }}
                   />
+                  {/* The wrong side of the covenant, shaded, so an unfilled
+                      part of the plot is never mistaken for room. */}
+                  {threshold !== null ? (
+                    <ReferenceArea
+                      y1={isMax ? threshold : 0}
+                      y2={isMax ? undefined : threshold}
+                      fill={BREACH_WASH}
+                      fillOpacity={1}
+                      ifOverflow="extendDomain"
+                    />
+                  ) : null}
                   {threshold !== null ? (
                     <ReferenceLine
                       y={threshold}
-                      stroke={INK}
-                      strokeDasharray="4 3"
+                      stroke={BREACH}
+                      strokeDasharray="5 3"
                       label={{
-                        value: (isMax ? "max " : "min ") + threshold.toFixed(2) + "x",
+                        value: threshold.toFixed(2) + "x " + (isMax ? "cap" : "floor"),
                         position: "right",
-                        fontSize: 11,
-                        fill: INK,
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        fill: BREACH,
                       }}
                     />
                   ) : null}
-                  <Bar dataKey="ratio" barSize={46} radius={[1, 1, 0, 0]}>
+                  <Bar dataKey="ratio" barSize={54} radius={[2, 2, 0, 0]} isAnimationActive={false}>
                     {data.map((row) => (
                       <Cell key={row.name} fill={row.verdict === "BREACH" ? BREACH : INK} />
                     ))}
+                    <LabelList
+                      dataKey="ratio"
+                      position="top"
+                      offset={9}
+                      fontSize={12.5}
+                      fontWeight={600}
+                      fill={INK}
+                      formatter={(value: number) =>
+                        value === null ? "" : value.toFixed(2) + "x"
+                      }
+                    />
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
