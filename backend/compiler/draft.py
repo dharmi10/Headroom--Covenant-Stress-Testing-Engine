@@ -28,11 +28,16 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from backend.agreement.definitions import DefinitionGraph, build_graph
 from backend.agreement.locate import (
+    ClauseRequired,
+    Located,
     LocationError,
     covenant_mentions,
+    defined_term_in,
     find_definition,
     locate_ebitda_definition,
     locate_financial_covenants,
+    locate_pasted,
+    PastedClauseUnusable,
 )
 from backend.agreement.normalise import text_hash
 from backend.compiler.prompt import (
@@ -393,14 +398,21 @@ def compile_agreement(
     client: Any,
     model: str | None = None,
     ebitda_term: str | None = None,
+    ebitda_clause: str | None = None,
+    covenant_clause: str | None = None,
 ) -> CompileResult:
-    """Draft the EBITDA formula and every financial covenant in ``text``."""
+    """Draft the EBITDA formula and every financial covenant in ``text``.
+
+    ``ebitda_clause`` and ``covenant_clause`` are the human fallback for a
+    layout the locators cannot read: the analyst pastes the clause and it is
+    placed back into the agreement to recover its real offsets. Nothing is
+    retried with a second model call, and a paste that cannot be placed exactly
+    is refused rather than approximated.
+    """
     model = model or os.environ.get("HEADROOM_MODEL", DEFAULT_MODEL)
     source_hash = text_hash(text)
 
-    definition = (
-        find_definition(text, ebitda_term) if ebitda_term else locate_ebitda_definition(text)
-    )
+    definition = _locate_ebitda(text, term=ebitda_term, pasted=ebitda_clause)
     graph = build_graph(text, definition.label)
     references = graph.prompt_text()
 
@@ -425,7 +437,9 @@ def compile_agreement(
     )
     logs.append(log)
 
-    covenants = _draft_covenants(text, client, model, graph, logs)
+    covenants = _draft_covenants(
+        text, client, model, graph, logs, pasted=covenant_clause
+    )
     if not covenants:
         raise CompileError("no financial covenant could be drafted")
 
@@ -446,17 +460,57 @@ def compile_agreement(
     return CompileResult(version=version, graph=graph, logs=logs)
 
 
+def _locate_ebitda(text: str, *, term: str | None, pasted: str | None) -> Located:
+    """The EBITDA definition: pasted by the analyst, or found in the layout.
+
+    A paste wins over the locators. The analyst has read the document and the
+    patterns have not, so when both could answer the human's answer is used.
+    """
+    if pasted is not None:
+        located = locate_pasted(text, pasted, section="ebitda_definition")
+        # The graph is keyed by defined term, so the paste still has to say
+        # which term it defines. A pasted definition announces its own headword.
+        return Located(
+            label=defined_term_in(located.text) or (term or "Consolidated EBITDA"),
+            start=located.start,
+            end=located.end,
+            text=located.text,
+        )
+    try:
+        return find_definition(text, term) if term else locate_ebitda_definition(text)
+    except LocationError as exc:
+        raise ClauseRequired("ebitda_definition", str(exc)) from exc
+
+
 def _draft_covenants(
     text: str,
     client: Any,
     model: str,
     graph: DefinitionGraph,
     logs: list[CallLog],
+    *,
+    pasted: str | None = None,
 ) -> list[Covenant]:
-    section = locate_financial_covenants(text)
+    if pasted is not None:
+        section = locate_pasted(text, pasted, section="financial_covenants")
+    else:
+        try:
+            section = locate_financial_covenants(text)
+        except LocationError as exc:
+            raise ClauseRequired("financial_covenants", str(exc)) from exc
+    mentions = covenant_mentions(section.text)
+    if not mentions and pasted is not None:
+        # The paste placed cleanly but states no covenant. Saying so beats the
+        # generic "no financial covenant could be drafted", which would leave
+        # the analyst guessing whether the paste or the model was at fault.
+        raise PastedClauseUnusable(
+            "the pasted text states no maintenance covenant: paste the sentence that "
+            "requires a ratio, such as \"shall not permit the Consolidated Total "
+            "Leverage Ratio to exceed\""
+        )
     seen: set[str] = set()
     covenants: list[Covenant] = []
-    for ratio, _ in covenant_mentions(section.text):
+    for ratio, _ in mentions:
         if ratio in seen:
             continue
         seen.add(ratio)

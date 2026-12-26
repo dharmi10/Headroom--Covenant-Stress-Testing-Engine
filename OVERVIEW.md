@@ -269,7 +269,12 @@ headings and in the `"Term" means` pattern. Doing it with regular expressions is
 free, instant, and traceable to a character offset — and it means the LLM is sent
 only the few thousand characters that matter rather than a 150-page agreement.
 When a layout defeats the patterns, the fallback is a human pasting the clause,
-never a second model call.
+never a second model call. The paste is a pointer rather than a source: it is
+matched back into the stored agreement ignoring only whitespace, and the
+compiler is given the agreement's own text at the agreement's own offsets, so
+the spans drafted from it verify like any other. A paste that is not in this
+agreement, or that appears in it twice, is refused rather than placed at a best
+guess (`locate_pasted` in `backend/agreement/locate.py`).
 
 **Resolve** (`backend/agreement/definitions.py`). The EBITDA definition is
 written in terms of other defined terms ("Consolidated Net Income"), and those in
@@ -1154,7 +1159,7 @@ that impossible quarter. Declining is the better answer.
 | **Unsupported constructs** | Flagged, never approximated. The golden agreement was chosen partly because it uses only supported constructs |
 | **Correct span, wrong reading** | Span verification cannot catch it; component-level human review and the semantic accuracy metric are the defence |
 | **Projected savings are in no filing** | The item is `unavailable` and S0 returns `missing_analyst_input` unless a sourced value is entered |
-| **Section location can fail on unusual layouts** | The analyst pastes the clause; the fallback is a human, never another LLM call |
+| **Section location can fail on unusual layouts** | The compile stops with a 422 naming the clause it could not find and the analyst pastes it; the paste is located in the agreement for its real offsets. The fallback is a human, never another LLM call |
 | **A negative dependence figure is possible** | S3 drops deductions as well as add-backs, so for an agreement whose deductions outweigh its add-backs, dependence goes negative. Reported as it falls out rather than clamped — it is a true statement that the covenant EBITDA is *lower* than plain EBITDA |
 
 ### The rule applied to generalisation fixes

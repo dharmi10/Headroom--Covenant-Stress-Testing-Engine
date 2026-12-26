@@ -121,9 +121,21 @@ and non-deterministic); sending the whole agreement to the model (expensive and
 invites the model to invent structure). When a layout defeats the patterns the
 fallback is **a human pasting the clause, never a second model call**.
 
+**The paste is a pointer, not a source.** `locate_pasted` matches the analyst's
+clause back into the stored agreement ignoring only whitespace — exactly what
+`normalise_for_comparison` ignores — and returns the agreement's own offsets, so
+every span drafted from a paste verifies against the agreement like any other.
+Sending the paste to the model as the source instead would have produced a
+formula whose citations pointed at a document nobody reviewed. Two refusals
+follow: a clause that is not in this agreement, and a clause that appears in it
+twice (which asks for more surrounding text rather than taking the first match).
+A paste under `MIN_PASTE_CHARS` is refused too — a few words match everywhere in
+150 pages. `ClauseRequired` carries which section is missing, so the API can ask
+for the right clause by name rather than only reporting a failure.
+
 **Explain line by line:** `DEFINITION_RE` (every alternative in it, and the
 lower-case guard), `definition_index`, `locate_ebitda_definition`,
-`locate_financial_covenants`, `covenant_mentions`.
+`locate_financial_covenants`, `covenant_mentions`, `locate_pasted`.
 
 ---
 
@@ -577,8 +589,24 @@ from a scenario difference, because no pair of scenarios isolates that class.
 reproducible); one blended dependence figure; computing the accepted non-cash
 share as `S2 − S3` (S2 still holds the genuinely non-recurring one-time charges).
 
+`EVALUATOR_VERSION` is the rules version joined to the commit the run was built
+from, resolved by `backend/evaluator/provenance.py`. The rules version is a claim
+a human makes about behaviour; the commit is what someone checks out to
+reproduce the figure. Both go into the canonical payload. The commit is read from
+`.git` with the standard library, and only from **this project's own** checkout:
+the first version walked up the tree until it found a `.git`, and a test caught
+it quoting an unrelated repository's commit — provenance that reads as real and
+is not. It identifies a commit, not a working tree, and the module's docstring
+says so.
+
+**Rejected.** A hand-bumped constant alone (two builds with different arithmetic
+look identical in the trail); the commit alone (an arithmetic change is invisible
+in a shallow clone); shelling out to `git` (a subprocess on every import, buying
+nothing the file read does not).
+
 **Explain line by line:** `evaluate_run`, `canonical_payload`, `canonical_hash`,
-`_aggressive_dependence`, `_accepted_non_cash_share`, `_steps`.
+`_aggressive_dependence`, `_accepted_non_cash_share`, `_steps`,
+`provenance.project_root`, `provenance.evaluator_version`.
 
 ---
 

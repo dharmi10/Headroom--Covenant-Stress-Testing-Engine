@@ -195,10 +195,22 @@ def compile_deal(
     *,
     client: Any,
     model: str | None = None,
+    ebitda_clause: str | None = None,
+    covenant_clause: str | None = None,
 ) -> FormulaRow:
-    """Draft a formula for ``deal`` and store it as a new draft version."""
+    """Draft a formula for ``deal`` and store it as a new draft version.
+
+    The two clause arguments are the analyst's paste, used when the agreement's
+    layout defeats the locators. They are placed back into the stored agreement
+    text, so the spans they produce verify like any other.
+    """
     result: CompileResult = compile_agreement(
-        deal.agreement_text, deal_id=deal.id, client=client, model=model
+        deal.agreement_text,
+        deal_id=deal.id,
+        client=client,
+        model=model,
+        ebitda_clause=ebitda_clause,
+        covenant_clause=covenant_clause,
     )
     version = result.version.model_copy(
         update={"version": next_version_number(session, deal.id)}

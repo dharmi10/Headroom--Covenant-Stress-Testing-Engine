@@ -122,6 +122,18 @@ def find_definition(text: str, term: str) -> Located:
     return Located(label=term, start=start, end=end, text=text[start:end])
 
 
+def defined_term_in(text: str) -> str | None:
+    """The first term ``text`` defines, or ``None`` if it defines none.
+
+    A pasted definition announces its own headword, which is how a paste can
+    say which term it defines without the analyst typing the term again.
+    """
+    match = DEFINITION_RE.search(text)
+    if match is None:
+        return None
+    return _clean_term(match.group("term")) or None
+
+
 def locate_definitions_article(text: str) -> Located:
     """The article that holds the defined terms."""
     matches = list(DEFINITION_RE.finditer(text))
@@ -203,3 +215,98 @@ def locate_ebitda_definition(text: str) -> Located:
         except LocationError:
             continue
     raise LocationError("no EBITDA definition found")
+
+
+#: The sections a compile needs to find before it can ask the model anything.
+#: A paste is requested by name, so the analyst knows which clause to supply.
+PASTEABLE_SECTIONS = {
+    "ebitda_definition": "the covenant EBITDA definition",
+    "financial_covenants": "the financial covenant section",
+}
+
+#: A paste shorter than this is refused. A handful of characters would match in
+#: a hundred places in a credit agreement, and the first match would be chosen
+#: arbitrarily; a real clause is never this short.
+MIN_PASTE_CHARS = 40
+
+
+class ClauseRequired(LocationError):
+    """A section could not be located and the analyst has not pasted it yet.
+
+    Carries the section's name so the caller can ask for the right clause.
+    This is the documented fallback, and it is deliberately a human one: a
+    layout the patterns cannot read is not retried with a second model call.
+    """
+
+    def __init__(self, section: str, detail: str) -> None:
+        if section not in PASTEABLE_SECTIONS:
+            raise ValueError("unknown pasteable section: " + section)
+        self.section = section
+        self.detail = detail
+        super().__init__(
+            detail
+            + ". Paste "
+            + PASTEABLE_SECTIONS[section]
+            + " from the agreement to continue"
+        )
+
+
+class PasteNotFound(LocationError):
+    """The pasted clause is not in this agreement, or is not unique in it.
+
+    Both cases fail rather than guessing. The offsets a paste resolves to are
+    what every later span is cited against and what a reviewer reads the clause
+    at, so a paste that cannot be placed exactly is worth less than none: it
+    would attach real-looking offsets to text the agreement does not contain.
+    """
+
+
+class PastedClauseUnusable(LocationError):
+    """The paste was placed in the agreement but is not the clause asked for.
+
+    Separate from :class:`PasteNotFound` because the remedy is different: the
+    analyst pasted real agreement text, just not the part that answers the
+    question, and telling them which sentence to look for is more use than
+    telling them the paste was not found.
+    """
+
+
+def locate_pasted(text: str, pasted: str, *, section: str) -> Located:
+    """Place an analyst's pasted clause in the agreement, with real offsets.
+
+    The paste is matched ignoring line breaks, because a clause copied out of a
+    PDF or a browser rewraps, but every other character must match: this
+    returns the offsets of the agreement's own text, never the paste's. A
+    clause that does not appear verbatim, or appears more than once, raises
+    :class:`PasteNotFound` instead of resolving to a guess.
+
+    Matching ignores only whitespace, which is exactly what span verification
+    ignores (:func:`backend.agreement.normalise.normalise_for_comparison`), so
+    a clause that locates here produces spans that verify later.
+    """
+    if section not in PASTEABLE_SECTIONS:
+        raise ValueError("unknown pasteable section: " + section)
+    tokens = pasted.split()
+    if not tokens:
+        raise PasteNotFound("the pasted clause is empty")
+    if len(" ".join(tokens)) < MIN_PASTE_CHARS:
+        raise PasteNotFound(
+            "the pasted clause is too short to place unambiguously: paste at least "
+            + str(MIN_PASTE_CHARS)
+            + " characters of the clause"
+        )
+
+    pattern = re.compile(r"\s+".join(re.escape(token) for token in tokens))
+    matches = [match for match, _ in zip(pattern.finditer(text), range(2))]
+    if not matches:
+        raise PasteNotFound(
+            "the pasted clause does not appear in this agreement. Paste it from the "
+            "agreement text shown on the review screen, not from another document"
+        )
+    if len(matches) > 1:
+        raise PasteNotFound(
+            "the pasted clause appears more than once in this agreement: paste more "
+            "of the surrounding text so the clause can be placed exactly"
+        )
+    match = matches[0]
+    return Located(label=section, start=match.start(), end=match.end(), text=match.group(0))

@@ -14,9 +14,13 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from backend.agreement.definitions import build_graph
+from backend.agreement.locate import ClauseRequired, PasteNotFound
 from backend.api import main, service
+from backend.compiler.draft import CompileResult
 from backend.api.db import make_session_factory
 from backend.edgar.client import CachedResponse, EdgarClient, OfflineError
+from backend.evaluator.schema import FormulaVersion
 from backend.pipeline import load_golden
 
 GOLDEN = Path("data/golden/teleflex-2025q2")
@@ -433,3 +437,78 @@ def test_a_mapping_decision_bumps_its_version(client, golden_formula):
     ).json()
     assert second["mapping_version"] == 3
     assert second["concept"] == "ProfitLoss"
+
+
+# -- the paste fallback through the API --------------------------------------
+
+
+def test_a_layout_the_locators_cannot_read_asks_the_analyst_for_the_clause(
+    client, monkeypatch
+):
+    """A 422 naming the section and the field that answers it.
+
+    Not a 502: nothing went wrong with the model, and nothing is wrong with the
+    agreement. The request was understood and needs a clause the client has not
+    sent yet, which is what the analyst paste is for.
+    """
+    _create_deal(client)
+    monkeypatch.setattr(main, "anthropic_client", lambda: object())
+
+    def refuse(*args, **kwargs):
+        raise ClauseRequired("ebitda_definition", "no EBITDA definition found")
+
+    monkeypatch.setattr(service, "compile_agreement", refuse)
+
+    response = client.post("/deals/" + DEAL_ID + "/compile", json={})
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert detail["section"] == "ebitda_definition"
+    assert detail["paste_field"] == "ebitda_clause"
+    assert "Paste the covenant EBITDA definition" in detail["message"]
+
+
+def test_a_pasted_clause_reaches_the_compiler(client, monkeypatch, golden_formula):
+    _create_deal(client)
+    monkeypatch.setattr(main, "anthropic_client", lambda: object())
+    seen: dict[str, object] = {}
+
+    def capture(text, *, deal_id, client, model=None, **kwargs):  # noqa: ANN001
+        seen.update(kwargs)
+        version = FormulaVersion.model_validate(_as_draft(golden_formula))
+        return CompileResult(version=version, graph=build_graph(text, "Consolidated EBITDA"), logs=[])
+
+    monkeypatch.setattr(service, "compile_agreement", capture)
+
+    response = client.post(
+        "/deals/" + DEAL_ID + "/compile",
+        json={"ebitda_clause": "a pasted definition", "covenant_clause": "a pasted covenant"},
+    )
+    assert response.status_code == 201, response.text
+    assert seen == {
+        "ebitda_clause": "a pasted definition",
+        "covenant_clause": "a pasted covenant",
+    }
+
+
+def test_an_unplaceable_paste_is_reported_as_a_bad_clause_not_a_crash(client, monkeypatch):
+    _create_deal(client)
+    monkeypatch.setattr(main, "anthropic_client", lambda: object())
+
+    def refuse(*args, **kwargs):
+        raise PasteNotFound("the pasted clause does not appear in this agreement")
+
+    monkeypatch.setattr(service, "compile_agreement", refuse)
+
+    response = client.post(
+        "/deals/" + DEAL_ID + "/compile", json={"ebitda_clause": "x" * 80}
+    )
+    assert response.status_code == 422
+    assert "does not appear" in response.json()["detail"]["message"]
+
+
+def test_an_unknown_compile_field_is_still_refused(client):
+    _create_deal(client)
+    response = client.post(
+        "/deals/" + DEAL_ID + "/compile", json={"negative_covenant_clause": "x"}
+    )
+    assert response.status_code == 422

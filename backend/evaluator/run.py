@@ -22,6 +22,7 @@ from backend.evaluator.covenant import (
 )
 from backend.evaluator.inputs import PeriodInputs
 from backend.evaluator.money import ZERO, dec_str, div, exact, quantize_percent
+from backend.evaluator.provenance import evaluator_version
 from backend.evaluator.reasons import Reason
 from backend.evaluator.scenarios import EbitdaResult, evaluate_ebitda
 from backend.evaluator.schema import FormulaVersion
@@ -33,9 +34,12 @@ from backend.evaluator.vocabulary import (
     SCENARIO_QUESTIONS,
 )
 
-#: Bumped whenever the arithmetic changes, so a stored run says which rules
-#: produced it. Set from the git commit at build time where available.
-EVALUATOR_VERSION = "evaluator-1"
+#: Which code produced a stored run: the hand-bumped rules version, plus the
+#: commit it was built from where ``.git`` can be read. It is part of the
+#: canonical payload, so a changed rule changes the output hash. See
+#: ``backend/evaluator/provenance.py`` for what the commit does and does not
+#: establish.
+EVALUATOR_VERSION = evaluator_version()
 
 
 @dataclass

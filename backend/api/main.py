@@ -18,6 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.orm import Session
 
+from backend.agreement.locate import PASTEABLE_SECTIONS, ClauseRequired, LocationError
 from backend.api import service
 from backend.api.db import DEFAULT_URL, make_session_factory
 from backend.api.service import Blocked, Context, NotFound, ServiceError
@@ -135,6 +136,20 @@ class CompileRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     model: str | None = None
+    #: The analyst's fallback when the agreement's layout defeats the section
+    #: locators. Each is pasted from the agreement itself and placed back into
+    #: it to recover real offsets; a paste that cannot be placed is refused.
+    ebitda_clause: str | None = None
+    covenant_clause: str | None = None
+
+
+#: Which request field answers each pasteable section, so a 422 tells the
+#: client what to send back rather than only what went wrong.
+_PASTE_FIELD = {
+    "ebitda_definition": "ebitda_clause",
+    "financial_covenants": "covenant_clause",
+}
+assert set(_PASTE_FIELD) == set(PASTEABLE_SECTIONS)
 
 
 # -- error handling ----------------------------------------------------------
@@ -147,6 +162,20 @@ def _handle(exc: Exception) -> HTTPException:
         return HTTPException(status_code=409, detail={"message": str(exc), "blockers": exc.details})
     if isinstance(exc, ServiceError):
         return HTTPException(status_code=400, detail={"message": str(exc)})
+    if isinstance(exc, ClauseRequired):
+        # Not an error in the agreement and not a model failure: the layout
+        # needs a human. 422 says the request was understood but needs a field
+        # the client has not supplied yet, which is exactly the situation.
+        return HTTPException(
+            status_code=422,
+            detail={
+                "message": str(exc),
+                "section": exc.section,
+                "paste_field": _PASTE_FIELD[exc.section],
+            },
+        )
+    if isinstance(exc, LocationError):
+        return HTTPException(status_code=422, detail={"message": str(exc)})
     if isinstance(exc, CompileError):
         return HTTPException(status_code=502, detail={"message": str(exc)})
     if isinstance(exc, EdgarError):
@@ -283,7 +312,12 @@ def compile_deal(
         deal = service.get_deal(session, deal_id)
         client = anthropic_client()
         row = service.compile_deal(
-            session, deal, client=client, model=payload.model if payload else None
+            session,
+            deal,
+            client=client,
+            model=payload.model if payload else None,
+            ebitda_clause=payload.ebitda_clause if payload else None,
+            covenant_clause=payload.covenant_clause if payload else None,
         )
         version = FormulaVersion.model_validate(row.payload)
         service.sync_mappings(session, context, deal, version)

@@ -403,10 +403,88 @@ and then the reason codes say which item and which scenarios it affected.
 | Clause (b)(iv), (b)(vi), (b)(viii)–(ix), (b)(xi), (b)(xiii) and (c)(i), (c)(iii)–(iv) have no vocabulary item | Excluded with notes; the net effect understates covenant EBITDA on the add-back side and overstates it on the deduction side |
 | The cross-period claw-back proviso needs state across periods | Recorded as `unsupported` and excluded; overstates covenant EBITDA if such payments occurred |
 | A vocabulary change invalidates stored approvals | A formula version is JSON revalidated against the live schema, so renaming a category makes an approved version fail to load. That is the right behaviour for an approval gate - the reviewer approved categories that no longer exist - but it means `make clean` and a re-seed after a taxonomy change, and in a deployed system it would need a migration with re-approval |
-| Section location is regex-based | An unusual layout fails loudly, and the fallback is an analyst pasting the clause, never a second model call |
+| Section location is regex-based | An unusual layout fails loudly and asks the analyst to paste the clause, which is placed back into the agreement for its real offsets. Never a second model call. See "The paste is located, not trusted" below |
 | Whether the covenant is measured on continuing operations is unresolved | The run is built on the figures as originally reported and names that basis; on the other reading the figures are the wrong basis rather than a wrong calculation |
 | The restated basis cannot build this quarter's window at all | The choice is forced rather than argued: the filer reissued the 2024 year without reissuing the nine months, and restated the 2025 series twice |
 | An analyst value is only as good as the reading behind it | It is now tagged with the basis it was sourced on and refused with `inconsistent_basis` on a run built the other way, but nothing can check the arithmetic a human did in their head |
+
+## The paste is located, not trusted
+
+Three documents already promised that the fallback for an unreadable layout is
+a human pasting the clause. Until now that promise was a docstring: a layout
+the locators could not read raised `LocationError` and the compile stopped,
+with nothing an analyst could do about it from the product. It is now
+implemented end to end - `locate_pasted` in `backend/agreement/locate.py`, the
+two clause fields on `POST /deals/{id}/compile`, and the paste box on the draft
+panel.
+
+The design question was what a paste *is*. The tempting answer is "the clause
+text", sent to the model as an excerpt. That would have broken the thing the
+rest of the system rests on: every span in a drafted formula is verified
+against the stored agreement at its offsets, and a span cited against a paste
+has no offsets in the agreement at all. The formula would have arrived
+unverifiable, or - worse - verifiable against the paste, which is a document
+nobody reviewed.
+
+So a paste is **a pointer, not a source**. It is matched back into the
+agreement ignoring only whitespace, which is exactly what
+`normalise_for_comparison` ignores, and what the compiler is then given is the
+agreement's own text at the agreement's own offsets. A clause that pasted
+cleanly produces spans that verify like any other, which
+`test_a_pasted_clause_compiles_and_every_span_still_verifies` asserts.
+
+Two refusals follow from that, and both are deliberate:
+
+- **A paste that is not in this agreement is refused.** It is usually a paste
+  from the wrong document, or from a PDF whose text layer differs from the
+  filed exhibit. Placing it at a best-guess offset would attach real-looking
+  citations to text the agreement does not contain.
+- **A paste that appears twice is refused**, and asks for more surrounding
+  text. Taking the first match would be choosing arbitrarily between two
+  clauses and then citing the choice as if it were a finding.
+
+A paste shorter than 40 characters is refused for the same reason: in a
+150-page agreement a few words match everywhere.
+
+The ambiguity worth naming: the paste wins over the locators even when the
+locators could have answered. The analyst has read the document and the regular
+expressions have not, so when both have an answer the human's is used.
+
+## The commit in the trail is the one it was built from
+
+The PRD asks the audit trail to record "the evaluator version (git commit)".
+It recorded `"evaluator-1"`, a hand-bumped constant, under a comment promising
+the commit "where available" - which nothing set. Two builds with different
+arithmetic were indistinguishable in the trail unless someone remembered to
+bump the string.
+
+`backend/evaluator/provenance.py` now reads the commit from `.git` with the
+standard library and joins it to the rules version:
+`evaluator-1+1bf19070d4ab`. Both halves earn their place. The rules version is
+a claim a human makes about behaviour, bumped when the arithmetic changes; the
+commit is a claim the repository makes about the source, and is what someone
+checks out to reproduce a figure. The string goes into the canonical payload,
+so a run produced by different code gets a different output hash.
+
+It is read with the standard library rather than by running `git`, because it
+is imported on every evaluation path including inside property tests, and a
+subprocess per import buys nothing the file read does not.
+
+**The bug the tests found.** The first version walked up the directory tree
+until it found a `.git`. `test_no_repository_is_not_an_error` failed: pytest's
+temp directory sat inside an unrelated checkout, so the walk escaped upwards
+and the trail quoted *that* repository's commit. A commit from the wrong
+repository is worse than no commit, because it reads as provenance and someone
+would check it out. The search now stops at the directory holding
+`backend/__init__.py` and looks no higher, and
+`test_the_search_stops_at_the_project_root_and_does_not_climb_higher` keeps it
+there.
+
+**What it does not establish.** It identifies a commit, not a working tree. A
+run produced from an edited checkout carries the commit it was edited from, so
+the trail says where the code came from, not that nobody had touched it since.
+The guard against that is the test suite, not this string, and the module's
+docstring says so rather than leaving a reader to assume otherwise.
 
 ## An analyst value is bound to the period it was sourced for
 

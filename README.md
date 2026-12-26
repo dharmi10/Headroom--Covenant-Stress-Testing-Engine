@@ -214,7 +214,7 @@ flowchart TB
         direction TB
         A1["Fetch the exhibit from EDGAR"]
         A2["Normalise to one text with stable offsets, hash it"]
-        A3["Locate definitions and covenants<br/>regex, no LLM"]
+        A3["Locate definitions and covenants<br/>regex, no LLM<br/><i>fails loudly: the analyst pastes the clause</i>"]
         A4["Resolve referenced terms to depth 2"]
         A5["Draft the typed formula<br/>the one LLM call, one retry"]
         A6["Verify every span against the agreement text"]
@@ -242,6 +242,22 @@ flowchart TB
 
 The approved formula version is the only thing that crosses from the compile
 loop to the evaluate loop.
+
+### When the layout defeats the locators
+
+Section location is regular expressions over the agreement's own headings and
+its `"Term" means` pattern, so an unusual layout fails rather than guessing.
+The documented fallback is a person, never a second model call: the compile
+stops with a 422 naming the clause it could not find, and the analyst pastes it
+from the agreement.
+
+What a paste *is* matters more than it sounds. It is a pointer, not a source.
+The paste is matched back into the stored agreement ignoring only whitespace —
+exactly what span verification ignores — and the compiler is given the
+agreement's own text at the agreement's own offsets, so the spans it drafts
+verify like any other. A clause that is not in this agreement, or that appears
+in it twice, is refused rather than placed at a best guess: a citation pointing
+at text the agreement does not contain is worse than no citation.
 
 ### The two gates
 
@@ -489,11 +505,14 @@ Clicking any figure opens its working, down to the filing it came from.
 | Analyst prompt | Never advises | The risk panel's closing sentence is chosen from fixed templates by named thresholds, and a test asserts it never uses the vocabulary of advice |
 | Disclosed thresholds | Match the compiled formula | Teleflex's 10-K states a 4.50 and a 3.50 to 1.00 covenant; both match the thresholds the compile loop read out of the agreement — see [`docs/evaluation/disclosed-ratios.md`](docs/evaluation/disclosed-ratios.md) |
 | Disclosed ratio | No comparison possible | The borrower publishes no covenant ratio value; "EBITDA" appears zero times in the 10-Q for the test date. No proxy was substituted |
+| Clause paste | Placed, never trusted | A pasted clause is located in the agreement and drafts spans that verify against it; a paste from another document, one appearing twice, and one too short to place are each refused rather than positioned at a guess |
+| Run provenance | Names the revision | Every run carries the rules version and the commit it was built from, and the commit is read only from this project's own checkout — an earlier version walked up into an unrelated repository and a test caught it |
 | Compiler semantic accuracy | Reported, **not yet measured** | `make measure RUNS=5` compiles each golden agreement five times and scores every clause on item, sign, category and cap rule, with run-to-run stability. It needs Anthropic credentials, so it is not part of the test suite, and no figure is claimed until it has run — see [`docs/evaluation/compiler.md`](docs/evaluation/compiler.md) |
 
-The suite is **251 tests** covering the arithmetic, the cap engine, XBRL
-handling, the reporting basis, the compiler, the risk panel, the hypothetical
-operating stress, the API and the golden deal end to end, including Hypothesis
+The suite is **286 tests** covering the arithmetic, the cap engine, XBRL
+handling, the reporting basis, the compiler, the clause-paste fallback, the
+run's provenance, the risk panel, the hypothetical operating stress, the API
+and the golden deal end to end, including Hypothesis
 property tests for three evaluator invariants:
 removing a positive add-back never raises the cushion, a pool's allowance never
 exceeds its cap, and results never depend on the order components are listed
